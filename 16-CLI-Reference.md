@@ -37,9 +37,11 @@ Run a code review.
 
 | Flag | Default | Description |
 |---|---|---|
-| `--profile <NAMES>` | `general` | Comma-separated list of profile names, file paths, or `auto`. Built-in: `backend`, `frontend`, `architect`, `security`, `general`. |
+| `--profile <NAMES>` | `auto` | Comma-separated list of profile names, file paths, or `auto`. Built-in: `backend`, `frontend`, `architect`, `security`, `general`. The default `auto` picks reviewers from the diff via heuristics — see `--auto-mode`. |
 | `--profile-dir <DIR>` | — | Directory to resolve bare profile names from. |
 | `--tag <TAGS>` | — | Comma-separated tags. All profiles (built-in and custom) whose tags match are included. Combines with `--profile`. |
+| `--auto-mode <MODE>` | `hybrid` | How `--profile auto` picks reviewers: `heuristic` (rules only, no LLM call), `llm` (always ask the model), `hybrid` (heuristics first, fall back to LLM when inconclusive). |
+| `--multi-wave` | `false` | Run reviewers in waves. Profiles whose frontmatter declares `wave: 2` run after wave 1 and receive the wave-1 findings as context. Capped at 2 waves. |
 
 ### Output
 
@@ -49,6 +51,14 @@ Run a code review.
 | `--fail-on <SEVERITY>` | `error` | Exit non-zero if any finding meets this severity: `error`, `warning`, `info`. |
 | `--no-fail` | `false` | Never exit non-zero on findings, even when `--fail-on` or config is set. |
 | `-q`, `--quiet` | `false` | Suppress banner, progress display, and informational messages. Only findings and errors are shown. |
+| `--no-tokens` | `false` | Suppress the per-run token usage summary printed after the review. Only affects terminal output. |
+
+### Verification
+
+| Flag | Default | Description |
+|---|---|---|
+| `--verify` | `false` | Run a critic pass after the main review that votes keep/drop on each finding to suppress probable false positives. Adds one extra LLM call per run with findings. |
+| `--show-dropped` | `false` | Print findings the critic dropped (with rationale) to stderr. No effect without `--verify`. |
 
 ### Agentic Mode
 
@@ -94,6 +104,13 @@ Run a code review.
 | Flag | Default | Description |
 |---|---|---|
 | `--max-concurrent <N>` | `5` | Max concurrent LLM calls. |
+| `--timeout <SECONDS>` | `300` | Per-attempt timeout for each file × agent review call (wraps the whole agentic loop, including all turns and tool roundtrips). On timeout the call is treated as a retryable error; each retry gets a fresh budget. Set to `0` to disable. |
+
+### Audit Log
+
+| Flag | Default | Description |
+|---|---|---|
+| `--audit-log <PATH>` | — | Write a structured JSON audit log to `PATH` after the run. Records per-task status, tool calls, retries, token usage, critic decisions, and final findings. Useful as a CI build artifact for after-the-fact debugging. Also configurable via `NITPIK_AUDIT_LOG` env var or `[review].audit_log` in `.nitpik.toml`. |
 
 ---
 
