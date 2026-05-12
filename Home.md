@@ -1,5 +1,6 @@
 # nitpik Documentation
 
+
 AI-powered code reviews for your team. Bring your own model, bring your own API key.
 
 ---
