@@ -1,5 +1,4 @@
-# nitpik Documentation
-
+# nitpik
 
 AI-powered code reviews for your team. Bring your own model, bring your own API key.
 
@@ -43,7 +42,3 @@ New to nitpik? Start here:
 - **[CLI Reference](16-CLI-Reference)** — every command and flag.
 - **[Troubleshooting](17-Troubleshooting)** — common issues and solutions.
 - **[Licensing](18-Licensing)** — free tier, commercial activation, and license management.
-
----
-
-[Website](https://nitpik.dev) · [GitHub](https://github.com/nsrosenqvist/nitpik) · [Report an Issue](https://github.com/nsrosenqvist/nitpik/issues)
