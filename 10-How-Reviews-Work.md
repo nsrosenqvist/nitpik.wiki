@@ -36,7 +36,7 @@ This only applies to git ref diffs — stdin, file, and scan modes have no commi
 
 ## Multi-Agent Coordination
 
-When you run multiple profiles together (e.g. `--profile backend,security`), nitpik automatically coordinates them to avoid duplicate findings. Each reviewer focuses on its own area of expertise without stepping on the others.
+When you run multiple profiles together (e.g. `--profile security,performance`), nitpik automatically coordinates them to avoid duplicate findings. Each reviewer focuses on its own area of expertise without stepping on the others.
 
 You don't need to configure anything — just combine profiles and nitpik handles the rest.
 
@@ -46,11 +46,13 @@ With `--multi-wave`, profiles whose YAML frontmatter declares `wave: 2` run **af
 
 ### Auto Profile Selection
 
-`--profile auto` picks reviewer profiles from the diff itself. The strategy is controlled by `--auto-mode`:
+`--profile auto` runs the always-on lenses (`security`, `correctness`) and selects conditional lenses from the diff itself. The selection strategy is controlled by `--auto-mode`:
 
-- `heuristic` — file/path/dependency rules only, no LLM call.
-- `llm` — always ask the model (using a built-in `triage` profile) to pick.
-- `hybrid` (default) — heuristics first; consult the LLM only when heuristics are inconclusive.
+- `heuristic` — file/path rules map signals to lenses, no LLM call.
+- `llm` — ask the model (using the built-in `triage` profile) to pick conditional lenses by substance.
+- `hybrid` (default) — consult the LLM every run; fall back to the heuristic if the triage call can't run or fails.
+
+See [Reviewer Profiles & Lenses](06-Reviewer-Profiles) for the full lens set.
 
 ## Verification (Critic Pass)
 

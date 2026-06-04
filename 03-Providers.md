@@ -52,7 +52,7 @@ export NITPIK_API_KEY=sk-ant-...       # works for any provider
 By default, nitpik picks a sensible model for each provider — you only need to set `NITPIK_PROVIDER` and an API key to get started. Override the default with `NITPIK_MODEL`:
 
 ```bash
-export NITPIK_MODEL=claude-sonnet-4-20250514
+export NITPIK_MODEL=claude-sonnet-4-5-20250929
 ```
 
 Or in your `.nitpik.toml`:
@@ -60,14 +60,14 @@ Or in your `.nitpik.toml`:
 ```toml
 [provider]
 name = "anthropic"
-model = "claude-sonnet-4-20250514"
+model = "claude-sonnet-4-5-20250929"
 ```
 
 ### Default Models
 
 | Provider | Default model |
 |---|---|
-| Anthropic | `claude-sonnet-4-20250514` |
+| Anthropic | `claude-sonnet-4-5-20250929` |
 | Azure OpenAI | `gpt-4o` |
 | Cohere | `command-r-plus` |
 | DeepSeek | `deepseek-chat` |
@@ -82,7 +82,7 @@ model = "claude-sonnet-4-20250514"
 | Moonshot | `moonshot-v1-32k` |
 | Ollama | `llama3` |
 | OpenAI | `gpt-4o` |
-| OpenRouter | `anthropic/claude-sonnet-4-20250514` |
+| OpenRouter | `anthropic/claude-sonnet-4.5` |
 | Perplexity | `sonar-pro` |
 | Together | `meta-llama/Llama-3.3-70B-Instruct-Turbo` |
 | xAI (Grok) | `grok-3` |
@@ -137,11 +137,36 @@ Individual reviewer profiles can specify their own model, overriding the global 
 ---
 name: security
 description: Deep security analysis
-model: claude-sonnet-4-20250514
+model: claude-sonnet-4-5-20250929
 ---
 ```
 
 See [Custom Profiles](07-Custom-Profiles) for the full profile format.
+
+## Per-Task Model Overrides
+
+A review run makes several kinds of LLM call, and the cheaper, non-review ones don't need a top-tier model. You can point them at a smaller/faster model — on the **same provider and API key** — while the per-file review keeps the strong one:
+
+```toml
+[provider]
+name = "anthropic"
+model = "claude-opus-4-8"               # per-file review
+
+[provider.models]
+triage  = "claude-haiku-4-5-20251001"   # auto profile selection + threat triage
+summary = "claude-haiku-4-5-20251001"   # rolling PR summary (--pr-summary)
+```
+
+Or via environment variables:
+
+```bash
+export NITPIK_TRIAGE_MODEL=claude-haiku-4-5-20251001
+export NITPIK_SUMMARY_MODEL=claude-haiku-4-5-20251001
+```
+
+Each override falls back to `[provider] model` (or `NITPIK_MODEL`) when unset, so omitting them keeps the previous single-model behavior. Only `triage` and `summary` are configurable: the per-file review and the critic/verify pass always use the primary model — the critic is judgment-heavy and intentionally stays on it. Token usage is attributed per model, so the run summary shows what each model cost.
+
+See [Configuration](16-Configuration) for the full reference.
 
 ## Config File Setup
 
@@ -150,7 +175,7 @@ Instead of environment variables, configure the provider in `.nitpik.toml`:
 ```toml
 [provider]
 name = "anthropic"
-model = "claude-sonnet-4-20250514"
+model = "claude-sonnet-4-5-20250929"
 # api_key = "..."   # possible but not recommended — use env vars for secrets
 ```
 

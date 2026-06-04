@@ -21,8 +21,14 @@ Drop this in your repository root to set defaults for your team:
 ```toml
 [provider]
 name = "anthropic"
-model = "claude-sonnet-4-20250514"
+model = "claude-sonnet-4-5-20250929"
 # base_url = "https://custom-endpoint.example.com/v1"  # for openai-compatible
+
+# Optional: use a cheaper model for non-review tasks (same provider/key).
+# Each falls back to `model` above when unset.
+[provider.models]
+# triage  = "claude-haiku-4-5-20251001"   # auto profile selection + threat triage
+# summary = "claude-haiku-4-5-20251001"   # rolling PR summary
 
 [review]
 default_profiles = ["backend", "security"]
@@ -36,6 +42,7 @@ max_tool_calls = 10
 [review.context]
 max_file_lines = 1000
 surrounding_lines = 100
+rolling_summary = false
 
 [secrets]
 enabled = false
@@ -65,11 +72,20 @@ The project config overrides the global config, so teams can set project-level s
 | `base_url` | string | *(none)* | Custom API endpoint. Required for `openai-compatible`, optional for others. |
 | `api_key` | string | *(none)* | API key. Prefer env vars over config files for secrets. |
 
+### `[provider.models]`
+
+Per-task model overrides — let cheaper, non-review tasks run on a smaller model than the main per-file review. They use the **same provider and API key**; only the model identifier differs. Each falls back to `[provider] model` when unset, so omitting this table preserves the previous behavior. The per-file review and the critic/verify pass always use `[provider] model` (the critic is judgment-heavy and intentionally not downgradable).
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `triage` | string | *(falls back to `model`)* | Model for triage-style calls: `auto` profile selection and threat triage. Env: `NITPIK_TRIAGE_MODEL`. |
+| `summary` | string | *(falls back to `model`)* | Model for the rolling PR summary (`--pr-summary`). Env: `NITPIK_SUMMARY_MODEL`. |
+
 ### `[review]`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `default_profiles` | array | `["auto"]` | Profiles used when `--profile` is not specified on the CLI. The CLI default is `auto` (heuristic selection); set explicit names here to opt out. |
+| `default_profiles` | array | `["auto"]` | Profiles used when `--profile` is not specified on the CLI. The CLI default is `auto` (always-on lenses + diff-substance triage of the conditional lenses); set explicit names here to opt out. |
 | `fail_on` | string | `"error"` | Fail-on severity threshold. One of: `error`, `warning`, `info`. nitpik exits non-zero if any finding meets this threshold. Use `--no-fail` on the CLI to disable. |
 | `audit_log` | string | *(none)* | Path to write the per-run JSON audit log. When set, nitpik captures per-task status, tool calls, retries, token usage, critic decisions, and final findings. CLI flag `--audit-log` and env var `NITPIK_AUDIT_LOG` take precedence. |
 
@@ -77,7 +93,7 @@ The project config overrides the global config, so teams can set project-level s
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `enabled` | bool | `false` | Enable agentic mode by default. Equivalent to always passing `--agent`. |
+| `enabled` | bool | `false` | Force agentic mode on by default for every reviewer (equivalent to `--agent on`). When `false`, the policy is `auto` unless `--agent` overrides it — `auto` honors each reviewer's own setting rather than disabling tools outright. |
 | `max_turns` | integer | `10` | Max LLM round-trips per file×agent task. Higher values allow deeper exploration but increase cost. |
 | `max_tool_calls` | integer | `10` | Max tool invocations per file×agent task. Caps total tool calls regardless of turns. |
 
@@ -87,6 +103,7 @@ The project config overrides the global config, so teams can set project-level s
 |---|---|---|---|
 | `max_file_lines` | integer | `1000` | Files with more lines than this get hunk excerpts instead of full content. Larger values give the LLM more context but increase token cost. |
 | `surrounding_lines` | integer | `100` | Number of context lines around each diff hunk for large files. Only applies when the file exceeds `max_file_lines`. |
+| `rolling_summary` | boolean | `false` | Generate a functional summary of the whole change (one extra LLM call per run) and feed it into every reviewer's context. Persisted per branch in the cache, so on re-runs it accumulates context across pushes. Also enabled per-run with `--pr-summary`. |
 
 ### `[secrets]`
 
@@ -106,7 +123,7 @@ The project config overrides the global config, so teams can set project-level s
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `key` | string | *(none)* | Commercial license key. Set by `nitpik license activate`. Can also use `NITPIK_LICENSE_KEY` env var. |
+| `key` | string | *(none)* | Commercial license key (format `nkp_live_…`). Set by `nitpik license activate`. Can also use `NITPIK_LICENSE_KEY` env var. The CLI exchanges this key with `nitpik.dev` for a short-lived entitlement, cached at `~/.config/nitpik/entitlement.json`. See [Licensing](20-Licensing). |
 
 ### `[telemetry]`
 
@@ -122,6 +139,8 @@ The project config overrides the global config, so teams can set project-level s
 |---|---|
 | `NITPIK_PROVIDER` | LLM provider name (overrides `[provider].name`) |
 | `NITPIK_MODEL` | Model identifier (overrides `[provider].model`) |
+| `NITPIK_TRIAGE_MODEL` | Model for triage-style calls — auto profile selection + threat triage (overrides `[provider.models].triage`). Falls back to `NITPIK_MODEL`. |
+| `NITPIK_SUMMARY_MODEL` | Model for the rolling PR summary (overrides `[provider.models].summary`). Falls back to `NITPIK_MODEL`. |
 | `NITPIK_API_KEY` | Universal API key fallback — used when no provider-specific key is set |
 | `NITPIK_BASE_URL` | Custom API endpoint (overrides `[provider].base_url`) |
 
@@ -151,9 +170,12 @@ nitpik checks for a provider-specific key first, then falls back to `NITPIK_API_
 
 | Variable | Description |
 |---|---|
-| `NITPIK_LICENSE_KEY` | Commercial license key |
+| `NITPIK_LICENSE_KEY` | Commercial license key (`nkp_live_…`). Exchanged with nitpik.dev for a signed entitlement on first use, then cached. |
+| `NITPIK_OFFLINE_TOKEN` | Pre-signed entitlement JWT for air-gapped CI. When set, bypasses the network exchange entirely. Generate one at [nitpik.dev/account](https://nitpik.dev/account). |
+| `NITPIK_API_URL` | Override the nitpik.dev origin used for entitlement fetches (defaults to `https://nitpik.dev`; useful for staging). |
 | `NITPIK_TELEMETRY` | Set `false` to disable telemetry |
 | `NITPIK_AUDIT_LOG` | Path to write a per-run JSON audit log (equivalent to `--audit-log`) |
+| `NITPIK_PR_INTENT` | PR author intent (title + description) to feed reviewers as context. Overrides the auto-detected GitHub event payload — use it on non-GitHub forges or local runs. Suppress with `--no-pr-intent`. |
 
 ## Related Pages
 

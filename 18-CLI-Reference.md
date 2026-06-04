@@ -37,7 +37,7 @@ Run a code review.
 
 | Flag | Default | Description |
 |---|---|---|
-| `--profile <NAMES>` | `auto` | Comma-separated list of profile names, file paths, or `auto`. Built-in: `backend`, `frontend`, `architect`, `security`, `general`. The default `auto` picks reviewers from the diff via heuristics — see `--auto-mode`. |
+| `--profile <NAMES>` | `auto` | Comma-separated list of lens names, file paths, or `auto`. Built-in lenses: `security`, `correctness`, `concurrency`, `performance`, `test-integrity`, `operational`, `a11y`, `user-journey`, `contract-impact`, `docs-drift`, `holistic`. The default `auto` runs the always-on lenses plus diff-substance-selected ones — see `--auto-mode`. |
 | `--profile-dir <DIR>` | — | Directory to resolve bare profile names from. |
 | `--tag <TAGS>` | — | Comma-separated tags. All profiles (built-in and custom) whose tags match are included. Combines with `--profile`. |
 | `--auto-mode <MODE>` | `hybrid` | How `--profile auto` picks reviewers: `heuristic` (rules only, no LLM call), `llm` (always ask the model), `hybrid` (heuristics first, fall back to LLM when inconclusive). |
@@ -64,7 +64,7 @@ Run a code review.
 
 | Flag | Default | Description |
 |---|---|---|
-| `--agent` | `false` | Enable agentic mode — lets the LLM use tools to explore the codebase. |
+| `--agent [auto\|on\|off]` | `auto` | Agentic-review policy. `auto` (default) honors each reviewer's own setting — cheap reviewers stay single-shot, cross-cutting ones use tools. `on` (also the value of a bare `--agent`) forces tools on for every reviewer; `off` forces single-shot everywhere. When omitted, falls back to `[review.agentic] enabled` (true → `on`) else `auto`. |
 | `--max-turns <N>` | `10` | Max LLM round-trips (tool call → response) per file×agent task. |
 | `--max-tool-calls <N>` | `10` | Max tool invocations per file×agent task. |
 
@@ -98,6 +98,8 @@ Run a code review.
 | `--no-project-docs` | `false` | Skip auto-detected project documentation files. |
 | `--exclude-doc <NAMES>` | — | Comma-separated filenames to exclude from project docs (e.g. `AGENTS.md,CONTRIBUTING.md`). |
 | `--no-commit-context` | `false` | Skip injecting commit summaries into the review prompt. Only affects `--diff-base` mode. |
+| `--no-pr-intent` | `false` | Skip injecting the PR author's title/description (their stated intent) into the review prompt. By default it is auto-detected from the CI event payload (or `NITPIK_PR_INTENT`); use this to ignore an untrusted or noisy description. |
+| `--pr-summary` | `false` | Generate a rolling functional summary of the whole change (one extra LLM call) and feed it into every reviewer's context. Persisted per branch, so re-runs accumulate context across pushes. Also settable via `[review.context] rolling_summary`. |
 
 ### Performance
 
@@ -148,15 +150,16 @@ Manage the result cache.
 
 ## `nitpik license`
 
-Manage the commercial license key.
+Manage the commercial license key and the cached entitlement.
 
 ### Subcommands
 
 | Subcommand | Description |
 |---|---|
-| `nitpik license activate <KEY>` | Store a license key in `~/.config/nitpik/config.toml`. |
-| `nitpik license status` | Show current license status (customer, expiry). |
-| `nitpik license deactivate` | Remove the license key from global config. |
+| `nitpik license activate <KEY>` | Validate the key format, store it in `~/.config/nitpik/config.toml`, and do an initial entitlement fetch. |
+| `nitpik license status` | Show the current plan, entitlement type (online/offline), and expiry. |
+| `nitpik license refresh` | Discard the cached entitlement and fetch a fresh one. |
+| `nitpik license deactivate` | Remove the license key and clear the cached entitlement. |
 
 ---
 
